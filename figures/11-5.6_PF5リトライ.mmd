@@ -1,0 +1,12 @@
+flowchart TD
+  A["PF5 受渡し：上昇 T68 → T289 0.5s → 下降 T69"] --> W["下降後 5.0s（T30）経過"]
+  W --> C{"在荷 T28 有のまま？"}
+  C -->|"在荷無 T29"| OK["受渡し完了（M4519 終了）"]
+  C -->|"在荷有"| R{"リトライ回数 D50 = 10？"}
+  R -->|"未満"| RT["昇降リトライ M4515 ／ M4516<br>T292 0.5s・T293 5.0s、D50 加算"]
+  RT --> C
+  R -->|"10回到達"| NG["M4519 終了 → M766<br>PF5吸着リトライ10回NG"]
+  classDef ng fill:#fde8e8,stroke:#d64545;
+  classDef ok fill:#e6f4ea,stroke:#2e8b57;
+  class NG ng;
+  class OK ok;

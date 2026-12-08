@@ -1,0 +1,9 @@
+flowchart LR
+  OPC["上位 OPC<br>W520〜W522<br>（自動運転中）"] --> CHK
+  GOT["GOT 機種選択画面<br>X2060〜X2069<br>（X20F4 OPC無効時・手動切替時）"] --> CHK
+  CHK{"Data.csv<br>範囲・許容組合せ・<br>工程順テーブル重複チェック"}
+  CHK -->|"OK"| SAVE["確定品種 D7000〜D7002 へ保存<br>（コア径・出力分類・運転方式）"]
+  SAVE --> LOAD["工程順テーブル D8000〜D8014<br>圧入・ねじ締めパラメータ D8336〜D9544<br>を作業領域へ読出し"]
+  CHK -->|"NG"| NG["M730〜M735<br>機種・工程設定NG"]
+  classDef ng fill:#fde8e8,stroke:#d64545;
+  class NG ng;

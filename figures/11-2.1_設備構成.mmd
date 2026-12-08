@@ -1,0 +1,39 @@
+flowchart LR
+  OPC["上位サーバ OPC"]
+  AGV["AGV（部品トレー）"]
+  subgraph CELL["S01 自動組立セル"]
+    direction LR
+    PLC["S1 全体親制御<br>PLC R08CPU"]
+    FX1["FX1 AGV固定装置<br>OC1 光通信"]
+    subgraph R1["ロボット1"]
+      RB1["RB1 M-20iB/25<br>RH1 電動ハンド"]
+    end
+    subgraph R2["ロボット2"]
+      RB2["RB2 M-710iC/50<br>RH2 電動ハンド"]
+    end
+    MG["MG1〜MG4 軸受マガジン<br>MG5 C型止め輪マガジン"]
+    PF["PF6・PF7 パーツフィーダ<br>（スラストワッシャ）"]
+    PR2["PR2 軸受圧入機"]
+    PR3["PR3 負荷側BKT圧入機<br>SD3 軸受押えねじ締め（内蔵）<br>PF5 ボルト供給"]
+    PR1["PR1 フレーム圧入機"]
+    SD1["SD1 ねじ締め機1<br>（RB1 把持）"]
+    SD2["SD2 ねじ締め機2<br>（RB2 把持）"]
+  end
+  OPC <-->|"品種・工程開始/終了"| PLC
+  AGV <-->|"到着・払出"| FX1
+  PLC -.->|"工程指令"| RB1
+  PLC -.->|"工程指令"| RB2
+  MG -->|"軸受・止め輪"| RB1
+  PF -->|"TW"| RB1
+  RB1 -->|"軸受・TW・主軸"| PR2
+  RB1 -->|"シャフトAssy"| PR3
+  RB1 --- SD1
+  RB2 -->|"フレーム"| PR1
+  RB2 -->|"負荷側BKT・フレーム組付<br>完成Assy取出"| PR3
+  RB2 --- SD2
+  FX1 <-->|"部品取得・完成品返却"| RB1
+  FX1 <-->|"部品取得・完成品返却"| RB2
+  classDef rob fill:#e8f0ff,stroke:#3b6fd8,stroke-width:2px;
+  classDef ext fill:#f4f4f4,stroke:#888;
+  class RB1,RB2 rob;
+  class OPC,AGV ext;

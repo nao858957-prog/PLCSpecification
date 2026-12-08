@@ -1,0 +1,26 @@
+flowchart TB
+  subgraph H1["優先度 高：第1フェーズ<br>干渉安全・衝突防止・監視復旧"]
+    a1["TD-001・002・004・005・006<br>ロボット干渉外信号の不整合"]
+    a2["TD-007<br>AD20 常時許可・手動時の干渉保護"]
+    a3["TD-015<br>監視無効化の復旧"]
+  end
+  subgraph H2["優先度 高：第2フェーズ<br>品質保証・停止防止・安定化"]
+    b1["TD-016<br>RB2 コアクラッシュ対策"]
+    b2["TD-010・011・012・013<br>判定欠落・参照先不一致"]
+  end
+  subgraph M["優先度 中<br>高と同時又は次期メンテナンス"]
+    c1["TD-003 DO[48] 復帰"]
+    c2["TD-008 部品トレー相互排他"]
+    c3["TD-009 M4794 参照先"]
+  end
+  subgraph L["優先度 低<br>プログラム改訂時に一括整理"]
+    d1["TD-014 Y6F0 二重コイル"]
+    d2["TD-017 保守性課題の整理"]
+  end
+  H1 ==> H2 ==> M ==> L
+  classDef h fill:#fde8e8,stroke:#c0392b;
+  classDef m fill:#fff1e0,stroke:#e67e22;
+  classDef l fill:#eef4ff,stroke:#3b6fd8;
+  class a1,a2,a3,b1,b2 h;
+  class c1,c2,c3 m;
+  class d1,d2 l;

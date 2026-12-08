@@ -46,6 +46,15 @@
   zoom.addEventListener('click', function (e) { if (e.target === zoom || e.target.classList.contains('zoom-bar')) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 
+  // 目次の検索
+  var tf = document.getElementById('toc-filter');
+  if (tf) tf.addEventListener('input', function () {
+    var w = tf.value.trim().toLowerCase();
+    document.querySelectorAll('.side .toc li').forEach(function (li) {
+      li.classList.toggle('hide', !!w && li.textContent.toLowerCase().indexOf(w) < 0);
+    });
+  });
+
   // 目次の現在位置
   var links = {};
   document.querySelectorAll('.side .toc a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });

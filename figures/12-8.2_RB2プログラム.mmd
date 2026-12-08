@@ -1,0 +1,11 @@
+flowchart LR
+  P1["PNS0001<br>原点復帰（逆再生判定）"]
+  P2["PNS0002<br>自動メイン"] --> S{"R[150]"}
+  S -->|"1"| A["FR_PT_PR1<br>フレーム取得・PR1 設置"]
+  S -->|"2"| B["LBKT_PT_PR3<br>負荷側BKT取得・PR3 設置"]
+  S -->|"3"| C["FR_PR1_PR3<br>PR1フレーム取出・位相撮像・PR3 組付"]
+  S -->|"4"| D["FRASSY_PR3_PT<br>完成Assy取出・部品トレー返却"]
+  S -->|"5"| E["ST_HC<br>SD2 ねじ締め"]
+  NOTE["各工程はコア径 R[151] 別サブプログラム（_100 ／ _112 ／ _140）を呼出し"]
+  classDef note fill:#fffbea,stroke:#f0b400,stroke-dasharray:4 3;
+  class NOTE note;

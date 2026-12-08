@@ -1,0 +1,16 @@
+flowchart LR
+  M["No.0 RJ61BT11<br>マスタ局（Slot2）"]
+  RIO["リモートI/O<br>No.1 メイン操作盤 OP・表示灯 ST1<br>No.4 画像処理 IPC1・MC3〜MC6<br>No.18 PF4/PF5・SD3・コードリーダ・PR2置き台<br>No.20 PF6/PF7・MG1/MG2・LC3/LC4・ST2<br>No.21 MG1・MG3〜MG5 在荷（入力専用）<br>No.23 SD1/SD2 在荷・OC1 AGV光通信"]
+  ROB["ロボット（各4局占有）<br>No.2 RB1（局2〜5）<br>No.3 RB2（局6〜9）"]
+  ACT["電動アクチュエータ（各2局占有）<br>No.5 AD1 PR2搬送<br>No.6・7 AD2・AD3 PR3<br>No.8・9 AD4・AD5 SD3<br>No.10〜13 AD6〜AD9 MG1〜MG4<br>No.14〜17 AD10〜AD13 MG5<br>No.26 AD20 PR3押えロッド2"]
+  VAL["バルブユニット<br>No.19 VU1 PR3・SD3・PF5・PR2<br>No.22 VU2 MG5・PF6・PF7<br>No.24 VU3 SD1/SD2吸着・FX1"]
+  IOL["IO-Link（Ver.2・3局・4倍）<br>No.25 IOLM1 Ch0 RH1 ／ Ch1 RH2"]
+  M --> RIO
+  M --> ROB
+  M --> ACT
+  M --> VAL
+  M --> IOL
+  classDef core fill:#e8f0ff,stroke:#3b6fd8,stroke-width:2px;
+  classDef grp fill:#fafbfd,stroke:#9aa5b1,text-align:left;
+  class M core;
+  class RIO,ROB,ACT,VAL,IOL grp;

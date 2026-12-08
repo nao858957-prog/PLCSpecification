@@ -1,0 +1,13 @@
+flowchart TD
+  A["ロボットからねじ締め要求<br>SD1: X277（RB1）／ SD2: X2ED（RB2）"] --> B["ねじ締め起動 M4120 ／ M4210<br>正転・シリアル受信 CH1 M12500 ／ CH2 M12600"]
+  B -->|"完了 X10 ／ X11"| C["判定コード取得<br>D12521→D3220 ／ D12621→D3230<br>トルク換算値 D3222 ／ D3232"]
+  B -->|"SD1 10.0s（T2000）／ SD2 12.0s（T2001）超過"| U["未完了：M8000 ／ M8001 ラッチ<br>Y27B・Y27C ／ Y2F1〜Y2F4 → M773〜M778"]
+  B -->|"通信タイムアウト 60s（T555 ／ T556）"| COM["M555 ／ M556 通信異常"]
+  C --> J{"判定コード"}
+  J -->|"1〜3"| OK["OK：Y279 ／ Y2EF<br>トルク値を OPC へ（W530〜 ／ W540〜）"]
+  J -->|"4〜8"| NG1["NG：Y27A ／ Y2F0<br>M8022 ／ M8023 ラッチ → M771 ／ M772<br>良品カウント抑止"]
+  J -->|"0"| NG0["NG：Y27A ／ Y2F0"]
+  classDef ng fill:#fde8e8,stroke:#d64545;
+  classDef ok fill:#e6f4ea,stroke:#2e8b57;
+  class U,COM,NG1,NG0 ng;
+  class OK ok;

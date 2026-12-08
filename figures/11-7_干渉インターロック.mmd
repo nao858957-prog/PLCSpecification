@@ -1,0 +1,45 @@
+flowchart LR
+  RB1(["RB1"])
+  RB2(["RB2"])
+  TRAY["部品トレー（AGV）<br>FX1 クランプ・OC1 起動"]
+  PR2["PR2<br>CU・AD1・SM3"]
+  PR3["PR3<br>SM5・AD2/AD20・CU/昇降・AD3<br>SD3"]
+  MG1["MG1（AD6）"]
+  MG2["MG2（AD7）"]
+  MG3["MG3（AD8）"]
+  MG4["MG4（AD9）"]
+  MG5["MG5（AD10〜AD13）"]
+  SD1["SD1"]
+  PF1["PF1"]
+  PF6["PF6"]
+  PF7["PF7"]
+  PR1["PR1<br>SM1・SM2"]
+  SD2["SD2"]
+  PF2["PF2"]
+  PF3["PF3"]
+  RB1 ---|"IL-001 X259→M1410"| TRAY
+  RB1 ---|"IL-002 X25A→M1411"| PR2
+  RB1 ---|"IL-003 X25C→M1412"| PR3
+  RB1 ---|"IL-004 X25D→M1413"| MG1
+  RB1 ---|"IL-005 X25F→M1414"| MG2
+  RB1 ---|"IL-006 X261→M1415"| MG3
+  RB1 ---|"IL-007 X263→M1416"| MG4
+  RB1 ---|"IL-008 X265→M1417"| MG5
+  RB1 ---|"IL-009 X266→M1418"| SD1
+  RB1 ---|"IL-010 X268→M1419"| PF1
+  RB1 ---|"IL-011 X26A→M1420"| PF6
+  RB1 ---|"IL-012 X26B→M1421"| PF7
+  TRAY ---|"IL-013 X2D9→M1440"| RB2
+  PR1 ---|"IL-014 X2DA→M1441"| RB2
+  PR3 ---|"IL-015 X2DC→M1442"| RB2
+  SD2 ---|"IL-016 X2DE→M1443"| RB2
+  PF2 ---|"IL-017 X2E0→M1444"| RB2
+  PF3 ---|"IL-018 X2E1→M1445"| RB2
+  NOTE["全18点共通：干渉外リレー = 干渉外入力 OR NOT T210<br>手動・停止中は強制 ON（TD-007）"]
+  linkStyle 3,4,5,7,12,14,16,17 stroke:#e67e22,stroke-width:3px;
+  classDef rob fill:#e8f0ff,stroke:#3b6fd8,stroke-width:2px;
+  classDef shared fill:#fff1e0,stroke:#e67e22,stroke-width:2px;
+  classDef note fill:#fffbea,stroke:#f0b400,stroke-dasharray:4 3;
+  class RB1,RB2 rob;
+  class TRAY,PR3 shared;
+  class NOTE note;

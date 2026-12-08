@@ -1,0 +1,18 @@
+flowchart TD
+  S010["PR1-S010<br>SM2 圧入位置移動・サーボOFF"] --> S020["PR1-S020<br>SM1 アプローチ下降"]
+  S020 -->|"アプローチ完了 M3278"| S030["PR1-S030<br>第1押当て制御・判定"]
+  S020 -->|"異常負荷が T220 継続"| N1["M3277 → M740<br>アプローチ接触異常"]
+  S030 -->|"D3082 ≦ D3098 ≦ D3084<br>M3289 OK"| S040["PR1-S040<br>中間戻し・本圧入移行（2段時のみ）"]
+  S030 -->|"G2400 ＞ D3084"| N2["M3288 → M741"]
+  S030 -->|"範囲外"| N3["M3290 → M742"]
+  S040 --> S050["PR1-S050<br>本圧入判定"]
+  S050 -->|"D3088 ≦ D3104 ≦ D3090<br>M3306 OK"| OK["SM1 上昇端 M3315<br>→ SM2 受渡し復帰 M3250"]
+  S050 -->|"G2400 ＞ D3090"| N4["M3305 → M743"]
+  S050 -->|"D3104 ＞ D3090"| N5["M3307 → M744"]
+  S050 -->|"D3104 ＜ D3088"| W["OK・NG とも不成立<br>無警報で待ち停止（TD-010）"]
+  classDef ng fill:#fde8e8,stroke:#d64545;
+  classDef ok fill:#e6f4ea,stroke:#2e8b57;
+  classDef td fill:#fff1e0,stroke:#e67e22,stroke-width:2px;
+  class N1,N2,N3,N4,N5 ng;
+  class OK ok;
+  class W td;

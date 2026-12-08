@@ -1,0 +1,10 @@
+flowchart LR
+  PLC["PLC<br>R08CPU"]
+  OPC["上位サーバ OPC"] <-->|"Ethernet（RJ71EN71）<br>B500〜B521・W500〜W543"| PLC
+  AGV["AGV"] <-->|"光通信 OC1（CC-Link No.23）<br>X76D〜X76F・Y77D〜Y77F"| PLC
+  SC1["セーフティコントローラ SC1"] <-->|"X1000〜X103F・Y1000〜Y103F<br>W1000〜W111D"| PLC
+  SD["SD1・SD2 ねじ締め機"] -->|"RS-232（RJ71C24-R2）CH1・CH2<br>判定コード・トルク換算値"| PLC
+  IPC["画像処理 IPC1"] <-->|"CC-Link No.4<br>X320〜X323・Y339〜Y33F"| PLC
+  CR["コードリーダ"] <-->|"CC-Link No.18 ＋ X1A0〜X1A7・Y1A0〜Y1A4"| PLC
+  classDef core fill:#e8f0ff,stroke:#3b6fd8,stroke-width:2px;
+  class PLC core;

@@ -1,0 +1,26 @@
+flowchart LR
+  subgraph A["① 安全・前提の確認"]
+    direction TB
+    a1["安全柵扉閉<br>X1005・X1031 ON"] --> a2["LC1〜LC4 遮光なし<br>X1032〜X1035 ON"]
+    a2 --> a3["エア圧正常<br>X0 ON・M309 OFF"]
+    a3 --> a4["RB1/RB2 TP有効 OFF・AUTO<br>X227/X2A7 OFF・X244/X2C4 ON"]
+  end
+  subgraph B["② 運転準備・異常解除"]
+    direction TB
+    b1["運転準備投入<br>Y219 点灯・M0 ON"] --> b2["ブザー停止 X206"]
+    b2 --> b3["異常リセット X207<br>赤PL消灯・M920 OFF"]
+    b3 --> b4["自動側へ切替<br>5.0s（T211）で M10 ON"]
+  end
+  subgraph C["③ 原点復帰（4.1）"]
+    direction TB
+    c1["原点復帰開始PL Y210 点滅"] --> c2["原点復帰開始PB X200<br>M6110・Y210 点灯"]
+    c2 --> c3["RB1/RB2 PNS0001<br>（途中停止時は逆再生退避）"]
+    c3 --> c4["全原点 M6030 ON<br>Y211 点滅"]
+  end
+  subgraph D["④ 自動運転再起動（4.2）"]
+    direction TB
+    d1["条件確認<br>M6030・M920 OFF・M200・M201"] --> d2["（必要時）到着済みAGV起動 X20F3<br>／ OPC切離し X20F4"]
+    d2 --> d3["自動運転開始PB X201"]
+    d3 --> d4["Y211 点灯<br>緑PL Y21F/Y6FE 点灯"]
+  end
+  A --> B --> C --> D

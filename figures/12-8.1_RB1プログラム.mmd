@@ -1,0 +1,12 @@
+flowchart LR
+  P1["PNS0001<br>原点復帰（逆再生判定）"]
+  P2["PNS0002<br>自動メイン"] --> S{"R[150]"}
+  S -->|"1"| A["UBR_MG_PR2<br>反負荷側軸受供給"]
+  S -->|"2"| B["TW_PF_PR2<br>スラストワッシャ供給（Φ100のみ）"]
+  S -->|"3"| C["SHF_PT_PR2<br>主軸取得・止め輪/TW組付・PR2設置"]
+  S -->|"4"| D["LBR_MG_PR2<br>負荷側軸受供給・PR2力制御挿入"]
+  S -->|"5"| E["SHFASSY_PR2_PR3<br>シャフトAssy の PR3 投入"]
+  S -->|"6"| F["ST_UBKT<br>SD1 ねじ締め"]
+  NOTE["各工程はコア径 R[151] 別サブプログラム（_100 ／ _112 ／ _140）を呼出し"]
+  classDef note fill:#fffbea,stroke:#f0b400,stroke-dasharray:4 3;
+  class NOTE note;

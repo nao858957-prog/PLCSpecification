@@ -1,0 +1,35 @@
+flowchart LR
+  subgraph BASE["PLC 基本ベース（8スロット、Slot6・7 空き）"]
+    CPU["CPU R08CPU<br>内蔵Ethernet 192.168.3.39"]
+    S0["Slot0 RX42C4<br>DC入力 64点"]
+    S1["Slot1 RY42PT1P<br>トランジスタ出力 64点"]
+    S2["Slot2 RJ61BT11<br>CC-Link マスタ"]
+    S3["Slot3 RD77MS8<br>シンプルモーション"]
+    S4["Slot4 RJ71C24-R2<br>RS-232 ×2ch"]
+    S5["Slot5 RJ71EN71<br>Ethernet ×2ポート"]
+  end
+  subgraph NET3["制御系ネットワーク 192.168.3.0/24"]
+    P1["RJ71EN71 ポート1<br>192.168.3.40"]
+    RB1N["RB1（6R01）<br>192.168.3.60"]
+    RB2N["RB2（6R02）<br>192.168.3.61"]
+  end
+  subgraph NET4["外部機器連携 192.168.4.0/24"]
+    P2["RJ71EN71 ポート2<br>192.168.4.40"]
+    N5["No.5 相手先 192.168.4.100:5401<br>（機器名 要確認 Q4）"]
+    N4["No.4 相手先（要確認 Q4）"]
+  end
+  CPU --- NET3
+  S5 --- P1
+  S5 --- P2
+  P2 --- N5
+  P2 --- N4
+  S0 --- IO["エア1次側PS・MOP 操作PB<br>BL1/BL2 完了・PF1〜PF4 在荷"]
+  S1 --- IO2["MC1/MC2・MOP ランプ<br>PF1〜PF4 電源・SB/BL 制御"]
+  S2 ==>|"CC-Link 26子局"| CCL["操作盤 OP・RB1／RB2・IPC1<br>AD1〜AD13・AD20・VU1〜VU3<br>IOLM1（RH1／RH2）・リモートI/O"]
+  S3 -->|"軸1〜6"| SV["サーボ SM1〜SM6<br>（PR1・PR2・PR3・SD3）"]
+  S4 -->|"CH1"| SD1["SD1 ドライバ"]
+  S4 -->|"CH2"| SD2["SD2 ドライバ"]
+  classDef q fill:#fffbea,stroke:#f0b400,stroke-dasharray:4 3;
+  classDef core fill:#e8f0ff,stroke:#3b6fd8,stroke-width:2px;
+  class N4,N5 q;
+  class CPU core;

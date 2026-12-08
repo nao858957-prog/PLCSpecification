@@ -1,0 +1,29 @@
+flowchart TD
+  E1["運転準備OFF異常（重度・安全系）<br>非常停止・扉開・LC遮光・エア元圧<br>PLC／CC-Link／SC1 重大異常"]
+  E2["設備・機器・プロセス異常<br>M300〜M789"]
+  E3["警報（バッテリ低下）<br>M812〜M818"]
+  E4["警告<br>M822〜M867"]
+  E1 --> M922["M922 集約"]
+  M922 --> X1["運転準備ON許可 M1（Y1002）遮断<br>動力電源 OFF"]
+  M922 --> M920
+  E2 --> M920["M920 異常あり"]
+  M920 --> X2["M221 → 自動運転 M210 停止<br>赤PL点灯・ブザー M910"]
+  E3 --> M921["M921 警報あり"]
+  M921 --> X3["運転継続<br>警報ブザー M911（断続）"]
+  E4 --> X4["運転継続<br>黄PL Y21E ／ Y6FD 点灯・点滅"]
+  X1 --> R1["要因解消 → 運転準備再投入<br>→ ブザー停止 X206 → 異常リセット X207（M900）"]
+  X2 --> R2["要因解消 → ブザー停止 X206<br>→ 異常リセット X207（M900）"]
+  X3 --> R3["ブザー停止 X206<br>→ 警報リセット X207（M901）"]
+  X4 --> R4["部品補充・要因解消で自動解除"]
+  MASK["調整運転中 M260 は M920・M921 をマスク（TD-015）"] -.-> M920
+  MASK -.-> M921
+  classDef sev fill:#fde8e8,stroke:#c0392b,stroke-width:2px;
+  classDef err fill:#fff1e0,stroke:#e67e22;
+  classDef alm fill:#fffbea,stroke:#f0b400;
+  classDef wrn fill:#f0f7ff,stroke:#6b8fd6;
+  classDef note fill:#fffbea,stroke:#f0b400,stroke-dasharray:4 3;
+  class E1,M922,X1 sev;
+  class E2,M920,X2 err;
+  class E3,M921,X3 alm;
+  class E4,X4 wrn;
+  class MASK note;

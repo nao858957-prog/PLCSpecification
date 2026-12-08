@@ -1,0 +1,15 @@
+flowchart TD
+  A["SM5 圧入位置 → CUフリー → 昇降上昇 → CU固定<br>圧入運転 M3760 起動"] --> B["本圧入 1回目（T232）"]
+  B -->|"D3188 ≦ D3202 ≦ D3190"| OK1["M3787 OK"]
+  B -->|"オーバーラン M3786"| N1["M755 即時NG"]
+  B -->|"位置範囲外 M3788"| C["引き戻し<br>D3204 = G2700 − D8672（D10950=K3）"]
+  C --> D["自動再圧入 2回目（T233）"]
+  D -->|"D3206 範囲内"| OK2["M3801 OK"]
+  D -->|"オーバーラン M3800"| N2["M756"]
+  D -->|"位置範囲外 M3802"| N3["M757"]
+  OK1 --> E["SM4 上昇 → 昇降下降・SM5 受渡し復帰（M3742）"]
+  OK2 --> E
+  classDef ng fill:#fde8e8,stroke:#d64545;
+  classDef ok fill:#e6f4ea,stroke:#2e8b57;
+  class N1,N2,N3 ng;
+  class OK1,OK2,E ok;
