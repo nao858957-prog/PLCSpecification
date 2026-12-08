@@ -18,6 +18,7 @@
   },
   "homepage": "https://github.com/nao858957-prog/PLCSpecification#readme",
   "dependencies": {
+    "elkjs": "^0.12.2",
     "iconv-lite": "^0.7.3",
     "marked": "^15.0.12",
     "mermaid": "^11.17.2"

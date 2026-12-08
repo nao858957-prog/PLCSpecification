@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import iconv from 'iconv-lite';
+import { parseFlowchart } from './flow-parse.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,16 +113,46 @@ const deviceIndex = new Map(); // key -> { label, comment, table, tableLabel }
 
 // ================================================================ anchors (prepass)
 const anchors = new Set();        // 存在するアンカー id
+const titleOfFile = new Map();    // ファイル名 -> 本書での呼び名
 const chapterOfFile = new Map();  // ファイル名 -> アンカー id
 const secId = (label, num) => `s-${label}-${num.replace(/\./g, '-')}`;
 const HEADING_NUM = /^(\d+(?:\.\d+)*|[A-Z])\.?\s+/;
 const ROW_ID_RE = /^(TD-\d{3}|Q\d{1,3}|IL-\d{3})$/;
 const rowId = (s) => s.toLowerCase();
 
+// ================================================================ 出典・作業工程表記の除去
+// 原本の出典表記（`[Cycle.csv:4795]` など）、他ファイル名への参照、作業工程名は仕様書には載せない
+const REMOVE_SENTENCES = (config.removeSentences || []).map((x) => new RegExp(x));
+const HIDE_COLUMNS = (config.hideColumns || []).map((x) => new RegExp(x));
+const CITE_RE = /`\[[^`]*?(?:\.[A-Za-z]{2,4}|_fixed)[^`]*\]`/g;
+const FILE_REF_RE = /`([^`]+\.(?:md|csv|pdf|txt))`/g;
+function cleanCitations(s) {
+  return s.replace(CITE_RE, '')
+    // プログラム出力ファイルの行番号参照（Cycle.csv:3435 など）は POU 名だけにする
+    .replace(/\b([A-Za-z][A-Za-z0-9_]*)\.csv(?::\s*\d+(?:\s*[-〜~]\s*\d+)?(?:\s*,\s*\d+(?:\s*[-〜~]\s*\d+)?)*)?/g, '$1')
+    .replace(/\[[^\]\n]*?\.(?:csv|pdf|txt|md)(?::[^\]\n]*)?\](?:\s*,\s*)?/g, '')
+    .replace(/[、,]\s*）/g, '）').replace(/（\s*[、,]\s*/g, '（').replace(/\s+）/g, '）').replace(/（\s*）/g, '')
+    .replace(/[ \t]+([。、])/g, '$1');
+}
+function cleanSource(md) {
+  return md.split('\n').map((line) => {
+    if (/^\s*\|/.test(line)) return cleanCitations(line);
+    // 文単位: 作業工程名・本書に含まれないファイルへの参照を含む文は削除
+    const sentences = line.split(/(?<=。)/);
+    const kept = sentences.filter((t) => {
+      if (REMOVE_SENTENCES.some((re) => re.test(t))) return false;
+      for (const m of t.matchAll(FILE_REF_RE)) if (!chapterOfFile.has(m[1])) return false;
+      return true;
+    });
+    if (sentences.length && !kept.length && /。$/.test(line.trim())) return '';
+    return cleanCitations(kept.join(''));
+  }).join('\n');
+}
+
 // ================================================================ mermaid collection
 const diagrams = []; // { code, title }
-function mermaidPlaceholder(code, title = '') {
-  diagrams.push({ code: code.trim(), title });
+function mermaidPlaceholder(code, title = '', renderer = '') {
+  diagrams.push({ code: code.trim(), title, renderer });
   return `<!--MERMAID:${diagrams.length - 1}-->`;
 }
 const pie = (title, counts) => {
@@ -194,7 +225,7 @@ function renderMarkdown(md, srcFile, label, { dropTitle }) {
   // 文書情報（「対象設備: …」で始まる冒頭段落）
   const metaIdx = tokens.findIndex((t) => t.type === 'paragraph' && /^対象設備[:：]/.test(t.raw));
   if (metaIdx >= 0) {
-    const rows = tokens[metaIdx].raw.trim().split(/\n/).map((l) => l.split(/[:：]\s*/)).filter((p) => p.length > 1);
+    const rows = tokens[metaIdx].raw.trim().split(/\n/).map((l) => l.split(/[:：]\s*/)).filter((p) => p.length > 1 && !/^(参照元|出典|文書区分)/.test(p[0]));
     const html = `<table class="doc-meta">${rows.map(([k, ...v]) => `<tr><th>${esc(k)}</th><td>${marked.parseInline(v.join(': '))}</td></tr>`).join('')}</table>`;
     tokens[metaIdx] = { type: 'html', raw: html, text: html, block: true };
   }
@@ -209,7 +240,7 @@ function renderMarkdown(md, srcFile, label, { dropTitle }) {
     let at = hi + 1;
     if (fig.position === 'end') { while (at < tokens.length && tokens[at].type !== 'heading') at++; }
     else { while (at < tokens.length && (tokens[at].type === 'paragraph' || tokens[at].type === 'space')) at++; }
-    const ph = mermaidPlaceholder(fs.readFileSync(figPath, 'utf8'), fig.title || '');
+    const ph = mermaidPlaceholder(fs.readFileSync(figPath, 'utf8'), fig.title || '', fig.renderer || '');
     const html = `<div class="added-fig">${ph}</div>`;
     tokens.splice(at, 0, { type: 'html', raw: html, text: html, block: true });
   }
@@ -245,8 +276,10 @@ function renderMarkdown(md, srcFile, label, { dropTitle }) {
         return `<figure class="img"><img src="${esc(src)}" alt="${esc(text)}"${title ? ` title="${esc(title)}"` : ''}>${text ? `<figcaption>${esc(text)}</figcaption>` : ''}</figure>`;
       },
       table(token) {
-        const header = token.header.map((c) => stripTags(this.parser.parseInline(c.tokens)).trim());
-        const rows = token.rows.map((r) => r.map((c) => this.parser.parseInline(c.tokens)));
+        let header = token.header.map((c) => stripTags(this.parser.parseInline(c.tokens)).trim());
+        let rows = token.rows.map((r) => r.map((c) => this.parser.parseInline(c.tokens)));
+        const keep = header.map((h) => !HIDE_COLUMNS.some((re) => re.test(h)));
+        header = header.filter((_, i) => keep[i]); rows = rows.map((r) => r.filter((_, i) => keep[i]));
         const charts = categoryCharts(header, rows);
         const th = header.map((h) => `<th${colClass(h)}>${esc(h)}</th>`).join('');
         const tb = rows.map((r) => {
@@ -265,8 +298,10 @@ function renderMarkdown(md, srcFile, label, { dropTitle }) {
 function loadCSV(file) {
   const raw = parseCSV(readText(file));
   if (!raw.length) return { header: [], body: [], addrCols: [] };
-  const header = raw[0].map(unescapeMd);
-  const body = raw.slice(1).map((r, i) => repairRow(r, header, path.basename(file), i + 2).map(unescapeMd));
+  const fullHeader = raw[0].map(unescapeMd);
+  const keep = fullHeader.map((h) => !HIDE_COLUMNS.some((re) => re.test(h)));
+  const header = fullHeader.filter((_, i) => keep[i]);
+  const body = raw.slice(1).map((r, i) => repairRow(r, fullHeader, path.basename(file), i + 2).map(unescapeMd).filter((_, c) => keep[c]).map(cleanCitations));
   // デバイス列の推定: 値の6割以上がデバイス表記で、見出しがロボット名などでない列
   const addrCols = header.map((h, c) => {
     if (/ロボット|名称|種別|番号/.test(h)) return -1;
@@ -319,7 +354,7 @@ function renderCSV(data, file, title) {
   }).join('')}</tr>`).join('\n');
 
   return `
-<div class="csv-meta"><span class="badge">データ件数 ${body.length} 件</span><span class="badge src">出典: ${esc(path.basename(file))}</span></div>
+<div class="csv-meta"><span class="badge">データ件数 ${body.length} 件</span></div>
 ${charts ? `<div class="chart-row">${charts}</div>` : ''}
 <div class="tbl-tools screen-only"><input type="search" placeholder="この表を絞り込み（スペース区切りで AND 検索。例: RB1 干渉外）" data-filter="${fid}"><span class="hit"></span></div>
 <div class="tbl-wrap data"><table class="data" id="${fid}"><thead><tr>${header.map((h) => `<th${colClass(h)}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${tbody}</tbody></table></div>`;
@@ -343,7 +378,7 @@ function linkify(html, ownLabel) {
   const codeLink = (txt) => {
     const t = stripTags(txt).trim();
     if (ROW_ID_RE.test(t) && anchors.has(rowId(t))) return a(rowId(t), `<code>${txt}</code>`);
-    if (chapterOfFile.has(t)) return a(chapterOfFile.get(t), `<code>${txt}</code>`);
+    if (chapterOfFile.has(t)) return a(chapterOfFile.get(t), esc(titleOfFile.get(t) || t));
     return devLink(t, `<code>${txt}</code>`);
   };
   const textLinks = (s) => s
@@ -387,7 +422,20 @@ async function renderDiagrams() {
   const page = await browser.newPage();
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>`);
   await page.addScriptTag({ path: require.resolve('mermaid/dist/mermaid.min.js') });
-  const results = await page.evaluate(async (list) => {
+  await page.addScriptTag({ path: require.resolve('elkjs/lib/elk.bundled.js') });
+  await page.addScriptTag({ path: path.join(ROOT, 'tools', 'flow-render.js') });
+  // flowchart は自前の描画（ELK 配置・工程フロー図風）、それ以外は Mermaid
+  const useFlow = (config.flowRenderer || 'flow') !== 'mermaid';
+  // 矢印のない接続（--- / <-->）が4割以上の構成図・接続図は、工程フロー形式に向かないため Mermaid で描く
+  const graphs = diagrams.map((d) => {
+    if (!useFlow || d.renderer === 'mermaid') return null;
+    const g = parseFlowchart(d.code);
+    if (!g || d.renderer === 'flow') return g;
+    const vis = g.edges.filter((e) => e.type !== 'invisible');
+    const undirected = vis.filter((e) => !e.arrow || e.both).length;
+    return vis.length && undirected / vis.length >= 0.4 ? null : g;
+  });
+  const results = await page.evaluate(async ([list, graphs]) => {
     mermaid.initialize({
       startOnLoad: false, theme: 'default', securityLevel: 'loose',
       fontFamily: '"IPAGothic","Noto Sans JP","Yu Gothic","Meiryo",sans-serif',
@@ -402,6 +450,10 @@ async function renderDiagrams() {
     });
     const out = [];
     for (let i = 0; i < list.length; i++) {
+      if (graphs[i]) {
+        try { out.push({ svg: await window.renderFlow(graphs[i], 'f' + i + '_'), flow: true }); continue; }
+        catch (e) { console.error(e); }
+      }
       try { out.push({ svg: (await mermaid.render('mmd' + i, list[i])).svg }); }
       catch (e) {
         document.querySelectorAll('[id^="dmmd"]').forEach((n) => n.remove());
@@ -409,7 +461,7 @@ async function renderDiagrams() {
       }
     }
     return out;
-  }, diagrams.map((d) => d.code));
+  }, [diagrams.map((d) => d.code), graphs]);
   await browser.close();
   return results;
 }
@@ -425,15 +477,20 @@ async function main() {
   }));
   const csvData = new Map();
   for (const ch of chapters) for (const f of ch.files) {
+    f.anchor = ch.files.length > 1 ? `f-${fileLabel(f.file)}` : ch.id;
+    chapterOfFile.set(f.file, f.anchor);
+  }
+  for (const ch of chapters) for (const f of ch.files) {
     f.exists = fs.existsSync(f.path);
     f.isCsv = /\.(csv|tsv)$/i.test(f.file);
     f.anchor = ch.files.length > 1 ? `f-${f.label}` : ch.id;
     chapterOfFile.set(f.file, f.anchor); anchors.add(f.anchor);
+    titleOfFile.set(f.file, `「${f.label} ${f.title || ch.title}」`);
     if (!f.exists) continue;
     if (f.isCsv) {
       const d = loadCSV(f.path); csvData.set(f.file, d); indexCSV(d, f.title || f.file, f.label);
     } else {
-      const md = readText(f.path);
+      const md = cleanSource(readText(f.path));
       for (const t of new Marked().lexer(md)) {
         if (t.type === 'heading') { const m = t.text.replace(/`/g, '').match(HEADING_NUM); if (m) anchors.add(secId(f.label, m[1])); }
       }
@@ -449,11 +506,10 @@ async function main() {
   let intro = headingHtml(1, { text: '本書について', id: 'about' });
   intro += `<p>本書は、PLC プログラム・タッチパネル（GOT）・ロボットプログラムから抽出した情報を統合した設備仕様書です。原本（文書番号 ${chapters.map((c) => esc(c.label)).join('・')}）を下図の構成でまとめています。</p>`;
   const sl = ['flowchart LR', '  P["PLC プログラム"]', '  H["タッチパネル（GOT）"]', '  R["ロボットプログラム"]',
-    '  X(["抽出・解析"])', '  P --> X', '  H --> X', '  R --> X', '  subgraph DOC["本書の構成"]', '    direction TB'];
-  chapters.forEach((ch, i) => sl.push(`    C${i}["${ch.label}　${ch.title}"]`));
-  if (chapters.length > 1) sl.push('    ' + chapters.map((_, i) => `C${i}`).join(' ~~~ '));
-  sl.push('  end', '  X --> DOC', '  classDef src fill:#eef4ff,stroke:#3b6fd8;', '  class P,H,R src;');
-  intro += mermaidPlaceholder(sl.join('\n'), '本書の構成');
+    '  X(["抽出・解析"])', '  P --> X', '  H --> X', '  R --> X'];
+  chapters.forEach((ch, i) => sl.push(`  X --> C${i}["${ch.label}<br>${ch.title}"]`));
+  sl.push('  classDef src fill:#eef4ff,stroke:#3b6fd8;', '  class P,H,R src;');
+  intro += mermaidPlaceholder(sl.join('\n'), '本書の構成', 'mermaid');
   intro += headingHtml(2, { text: '読み方', id: 'howto' });
   intro += `<div class="tbl-wrap"><table class="md"><thead><tr><th>表記</th><th>意味</th></tr></thead><tbody>
 <tr><td>章番号「11」「12」…</td><td>原本の文書番号です。各章内の節番号（1.1 など）は原本のまま残しています。</td></tr>
@@ -479,7 +535,7 @@ async function main() {
         continue;
       }
       const part = f.isCsv ? renderCSV(csvData.get(f.file), f.path, f.title || f.file)
-        : renderMarkdown(readText(f.path), f.path, f.label, { dropTitle: ch.files.length === 1 });
+        : renderMarkdown(cleanSource(readText(f.path)), f.path, f.label, { dropTitle: ch.files.length === 1 });
       html += linkify(part, f.label);
     }
     body += html + '</section>';
@@ -507,7 +563,7 @@ async function main() {
 
   // ---- 付録
   const repaired = warnings.filter((w) => /補修/.test(w)).length;
-  const appendix = `<section class="chapter landscape appendix">${headingHtml(1, { text: '付録　原本ファイル一覧', id: 'appendix' })}
+  const appendix = !config.showAppendix ? '' : `<section class="chapter landscape appendix">${headingHtml(1, { text: '付録　原本ファイル一覧', id: 'appendix' })}
 <div class="tbl-wrap"><table class="md"><thead><tr><th>章</th><th>ファイル</th><th>状態</th></tr></thead><tbody>
 ${status.map((s) => `<tr><td>${esc(s.chapter)}</td><td>${esc(s.file)}</td><td>${s.exists ? '<span class="st ok">反映済</span>' : '<span class="st warn">未格納</span>'}</td></tr>`).join('')}
 </tbody></table></div>

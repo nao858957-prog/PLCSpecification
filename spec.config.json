@@ -21,6 +21,17 @@
     "ターン末尾出力"
   ],
   "deviceLinkExclude": "^(PR|SD|MG|AD|PF|RB|RH|VU|LC|OC|FX|SC|BL|SB|ST|MC|VC|CU)\\d+$|^SM[1-8]$",
+  "flowRenderer": "flow",
+  "hideColumns": [
+    "^根拠$",
+    "^新設備への反映先"
+  ],
+  "removeSentences": [
+    "plc-robot-rfp-writer",
+    "中間成果物",
+    "社外資料作成工程"
+  ],
+  "showAppendix": false,
   "chapters": [
     {
       "label": "11",
