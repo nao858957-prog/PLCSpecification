@@ -1,0 +1,26 @@
+sequenceDiagram
+  participant RB as RB1（ST_UBKT）
+  participant PLC as PLC
+  participant SD as SD1 ドライバ
+  Note over RB,SD: SD1-S010 ねじ取得
+  RB->>PLC: ねじ取得要求 X275
+  PLC->>SD: 吸着ON Y780（T250 0.2s）・正転 Y77/Y79（T251 0.1s）
+  PLC->>RB: 応答 Y275
+  RB->>PLC: 停止要求 X276
+  PLC->>RB: 応答 Y276（M4071 完了）
+  Note over RB,SD: SD1-S020 ねじ締め・結果判定
+  RB->>PLC: ねじ締め要求 X277
+  PLC->>SD: 起動 M4120：正転 Y79・Y74
+  SD-->>PLC: シリアル受信 M12500
+  SD->>PLC: 締付完了 X10
+  Note over PLC: 判定コード D12521→D3220<br>トルク D12530→D3222<br>履歴 D21000 へシフト保存（T2002 0.5s）
+  alt 1 ≦ D3220 ≦ 3（OK）
+    PLC->>RB: OK Y279
+  else 4 ≦ D3220 ≦ 8 又は 0（NG）
+    PLC->>RB: NG Y27A（4〜8 は M8022 ラッチ → M771）
+  else T2000 10.0s 超過（未完了）
+    PLC->>RB: 未完了 Y27B / Y27C（M8000 ラッチ → M773 / M774）
+  end
+  RB->>PLC: X278
+  PLC->>SD: 吸着OFF Y781
+  Note over PLC: トルク換算値 W530 / W531 転送<br>→ T259 完了

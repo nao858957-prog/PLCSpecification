@@ -6,7 +6,7 @@
   var C = {
     ink: '#1f2937', line: '#4b5563', sub: '#6b7280', node: '#ffffff', stroke: '#4b5563',
     gate: '#eef0f3', term: '#1e293b', band: ['#ffffff', '#f5f6f8'], bandLine: '#d5d9df',
-    group: '#9aa3ae', groupFill: 'rgba(250,250,251,0.6)', red: '#c0392b',
+    group: '#9aa3ae', accent: '#2563eb', groupFill: 'rgba(250,250,251,0.6)', red: '#c0392b',
   };
   // classDef の色 → 図の配色（色相で振り分け）
   var PAL = {
@@ -59,6 +59,9 @@
     n.dashed = !!style['stroke-dasharray'] || (n.pal === PAL.red && (n.classes || []).some(function (c) { return /^(ng|err|error|abn|fail|nogo)/i.test(c); }));
     n.strong = parseFloat(style['stroke-width']) >= 2;
     var lines = n.lines.length ? n.lines : [''];
+    if (n.shape === 'start' || n.shape === 'end') {
+      n.kind = n.shape; n.w = n.h = 20; n.lines = []; return;
+    }
     if (n.shape === 'diamond' || n.shape === 'hexagon') {
       n.kind = 'gate';
       var w = 0; lines.forEach(function (l) { w = Math.max(w, tw(l, 12.5, true)); });
@@ -133,7 +136,11 @@
       if (sep && gr && gr.dir) return !/^(LR|RL)$/.test(gr.dir);
       return TD;
     };
+    var STATE = g.kind === 'state';
+    var legend = [];
+    var CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.split('');
     var mkPorts = function (n) {
+      if (STATE) return null; // 状態遷移図は双方向の遷移が多いため、出入り位置は ELK に任せる
       var TD = nodeTD(n);
       // 全ノードに固定ポート: N=入力、S=主出力、E=分岐出力、R=戻り入力（ひし形は頂点）
       var gate = n.kind === 'gate';
@@ -168,16 +175,22 @@
       var src = e.from, dst = e.to;
       var a = byId[e.from], b = byId[e.to];
       var back = a && b && ordIdx[b.id] <= ordIdx[a.id];
-      if (a && e.type !== 'invisible' && !e.both && e.arrow) {
+      if (!STATE && a && e.type !== 'invisible' && !e.both && e.arrow) {
         var c = outIdx[a.id] = (outIdx[a.id] || 0) + 1;
         src = a.id + '__' + (c === 1 && !back ? 'S' : 'E' + (++bIdx[a.id] || (bIdx[a.id] = 1)));
         if (b) dst = b.id + '__' + (back ? 'R' : 'N');
       }
       e.k = k;
       var o = { id: P + 'e' + k, sources: [src], targets: [dst] };
+      // 状態遷移図の長い遷移条件は番号札にして、条件は図の横の一覧に回す
+      if (STATE && e.label && e.label.length && e.type !== 'invisible' && !(byId[e.from] && byId[e.from].kind === 'start')) {
+        legend.push({ no: legend.length + 1, from: e.from, to: e.to, text: e.label.join(' ') });
+        e.num = legend.length;
+        e.label = [CIRC[e.num - 1] || String(e.num)];
+      }
       if (e.label && e.label.length && e.type !== 'invisible') {
         var lw = 0; e.label.forEach(function (l) { lw = Math.max(lw, tw(l, T.lab, false)); });
-        o.labels = [{ text: e.label.join('\n'), width: Math.ceil(lw + 12), height: 4 + e.label.length * 13 }];
+        o.labels = e.num ? [{ text: String(e.num), width: 22, height: 22 }] : [{ text: e.label.join('\n'), width: Math.ceil(lw + 12), height: 4 + e.label.length * 13 }];
       }
       // 主経路（各ノードの最初の出力）はまっすぐ通す
       var first = !g.edges.slice(0, k).some(function (x) { return x.from === e.from && x.type !== 'invisible'; });
@@ -209,11 +222,12 @@
         'elk.layered.mergeEdges': 'false',
         'elk.layered.feedbackEdges': 'true',
         'elk.layered.unnecessaryBendpoints': 'false',
-        'elk.layered.cycleBreaking.strategy': 'MODEL_ORDER',
+        'elk.layered.cycleBreaking.strategy': STATE ? 'DEPTH_FIRST' : 'MODEL_ORDER',
         'elk.padding': '[top=12,left=12,bottom=12,right=12]',
       },
       children: [], edges: edges,
     };
+    if (STATE) root.layoutOptions['elk.layered.spacing.nodeNodeBetweenLayers'] = '26';
     if (band) { root.layoutOptions['elk.partitioning.activate'] = 'true'; root.layoutOptions['elk.separateConnectedComponents'] = 'false'; }
 
     // 入れ子（帯表示でない場合はサブグラフを複合ノードに）
@@ -313,6 +327,11 @@
           out.push('<path d="' + roundPath(pts, 5) + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '"' + (e.type === 'dotted' ? ' stroke-dasharray="5 4"' : '') + mk + '/>');
         });
         (re.labels || []).forEach(function (l) {
+          if (e.num) {
+            var r = 10, lx = l.x + l.width / 2, ly = l.y + l.height / 2;
+            labelsOut.push('<g><circle cx="' + lx + '" cy="' + ly + '" r="' + r + '" fill="#fff" stroke="' + C.accent + '" stroke-width="1.3"/><text x="' + lx + '" y="' + (ly + 4.5) + '" text-anchor="middle" font-size="12.5" font-weight="bold" fill="' + C.accent + '">' + e.num + '</text></g>');
+            return;
+          }
           labelsOut.push('<g><rect x="' + l.x + '" y="' + l.y + '" width="' + l.width + '" height="' + l.height + '" rx="2" fill="#fff" stroke="' + col + '" stroke-width="0.8"/>' +
             l.text.split('\n').map(function (t, i) { return '<text x="' + (l.x + l.width / 2) + '" y="' + (l.y + 12.3 + i * 13) + '" text-anchor="middle" font-size="' + T.lab + '" fill="' + (col === C.line ? C.ink : col) + '">' + esc(t) + '</text>'; }).join('') + '</g>');
         });
@@ -331,6 +350,10 @@
           n.lines.forEach(function (l, i) {
             nodesOut.push('<text x="' + cx + '" y="' + (y0 + i * 16) + '" text-anchor="middle" font-size="12.5" font-weight="bold" fill="' + (pal ? pal.text : C.ink) + '">' + esc(l) + '</text>');
           });
+        } else if (n.kind === 'start') {
+          nodesOut.push('<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="' + C.term + '"/>');
+        } else if (n.kind === 'end') {
+          nodesOut.push('<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="#fff" stroke="' + C.term + '" stroke-width="1.5"/><circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="' + C.term + '"/>');
         } else if (n.kind === 'term') {
           var fillT = pal ? pal.stroke : C.term;
           nodesOut.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + Math.min(h / 2, 19) + '" fill="' + fillT + '"/>');
@@ -365,13 +388,47 @@
       function assemble() {
         var bgParts = band ? out.slice(0, bandCount) : [];
         var rest = band ? out.slice(bandCount) : out;
+        var leg = '';
+        if (legend.length) {
+          // 遷移条件の一覧（図の右側）
+          var name = function (id) { var n = byId[id]; return !n ? id : n.kind === 'start' ? '開始' : n.kind === 'end' ? '終了' : n.lines.join(' '); };
+          var LX = W + 28, y = 26, LW = 0, rows = [];
+          legend.forEach(function (it) {
+            var head = name(it.from) + ' → ' + name(it.to);
+            var cond = wrapText(it.text, 330, 11.5);
+            rows.push({ it: it, head: head, cond: cond, y: y });
+            LW = Math.max(LW, tw(head, 12, true) + 34, 360);
+            y += 20 + cond.length * 15 + 8;
+          });
+          leg += '<text x="' + LX + '" y="16" font-size="12" font-weight="bold" fill="' + C.sub + '">遷移条件</text>';
+          rows.forEach(function (r) {
+            leg += '<circle cx="' + (LX + 10) + '" cy="' + (r.y + 14) + '" r="10" fill="#fff" stroke="' + C.accent + '" stroke-width="1.3"/><text x="' + (LX + 10) + '" y="' + (r.y + 18.5) + '" text-anchor="middle" font-size="12.5" font-weight="bold" fill="' + C.accent + '">' + r.it.no + '</text>';
+            leg += '<text x="' + (LX + 28) + '" y="' + (r.y + 18) + '" font-size="12" font-weight="bold" fill="' + C.ink + '">' + esc(r.head) + '</text>';
+            r.cond.forEach(function (c, k) { leg += '<text x="' + (LX + 28) + '" y="' + (r.y + 35 + k * 15) + '" font-size="11.5" fill="' + C.sub + '">' + esc(c) + '</text>'; });
+            leg += '<line x1="' + LX + '" x2="' + (LX + LW) + '" y1="' + (r.y + 20 + r.cond.length * 15 + 12) + '" y2="' + (r.y + 20 + r.cond.length * 15 + 12) + '" stroke="#e5e7eb"/>';
+          });
+          W = LX + LW + 10; H = Math.max(H, y + 10);
+        }
         return '<svg xmlns="http://www.w3.org/2000/svg" class="flow" viewBox="0 0 ' + Math.ceil(W) + ' ' + Math.ceil(H) + '" width="' + Math.ceil(W) + '" height="' + Math.ceil(H) + '" font-family="' + FONT.replace(/"/g, '') + '">' +
           '<defs>' + defs + '</defs>' + bgParts.join('') +
-          '<g transform="translate(' + ox + ',0)">' + rest.join('') + nodesOut.join('') + labelsOut.join('') + '</g></svg>';
+          '<g transform="translate(' + ox + ',0)">' + rest.join('') + nodesOut.join('') + labelsOut.join('') + '</g>' + leg + '</svg>';
       }
     });
   };
 
+  function wrapText(text, maxW, size) {
+    var out = [], cur = '';
+    Array.from(String(text)).forEach(function (ch) {
+      if (tw(cur + ch, size, false) > maxW) {
+        var cut = Math.max(cur.lastIndexOf(' '), cur.lastIndexOf('、'));
+        if (cut > cur.length * 0.5) { out.push(cur.slice(0, cut + 1).trim()); cur = cur.slice(cut + 1); }
+        else { out.push(cur); cur = ''; }
+      }
+      cur += ch;
+    });
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
   function labelWrap(lines) {
     // 帯ラベル: 1行目=見出し、2行目以降=補足（幅に収まるよう折返し）
     var out = [];

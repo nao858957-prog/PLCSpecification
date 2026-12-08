@@ -16,7 +16,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import iconv from 'iconv-lite';
-import { parseFlowchart } from './flow-parse.mjs';
+import { parseFlowchart, parseStateDiagram } from './flow-parse.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -128,6 +128,7 @@ const CITE_RE = /`\[[^`]*?(?:\.[A-Za-z]{2,4}|_fixed)[^`]*\]`/g;
 const FILE_REF_RE = /`([^`]+\.(?:md|csv|pdf|txt))`/g;
 function cleanCitations(s) {
   return s.replace(CITE_RE, '')
+    .replace(/（T\d+(?:-\d+)?にて[^）]*）/g, '')
     // プログラム出力ファイルの行番号参照（Cycle.csv:3435 など）は POU 名だけにする
     .replace(/\b([A-Za-z][A-Za-z0-9_]*)\.csv(?::\s*\d+(?:\s*[-〜~]\s*\d+)?(?:\s*,\s*\d+(?:\s*[-〜~]\s*\d+)?)*)?/g, '$1')
     .replace(/\[[^\]\n]*?\.(?:csv|pdf|txt|md)(?::[^\]\n]*)?\](?:\s*,\s*)?/g, '')
@@ -239,7 +240,7 @@ function renderMarkdown(md, srcFile, label, { dropTitle }) {
     if (!fs.existsSync(figPath)) { warn(`補足図ファイルがありません: ${fig.src}`); continue; }
     let at = hi + 1;
     if (fig.position === 'end') { while (at < tokens.length && tokens[at].type !== 'heading') at++; }
-    else { while (at < tokens.length && (tokens[at].type === 'paragraph' || tokens[at].type === 'space')) at++; }
+    else { while (at < tokens.length && (tokens[at].type === 'paragraph' || tokens[at].type === 'space' || (tokens[at].type === 'html' && /added-fig/.test(tokens[at].raw)))) at++; }
     const ph = mermaidPlaceholder(fs.readFileSync(figPath, 'utf8'), fig.title || '', fig.renderer || '');
     const html = `<div class="added-fig">${ph}</div>`;
     tokens.splice(at, 0, { type: 'html', raw: html, text: html, block: true });
@@ -429,7 +430,7 @@ async function renderDiagrams() {
   // 矢印のない接続（--- / <-->）が4割以上の構成図・接続図は、工程フロー形式に向かないため Mermaid で描く
   const graphs = diagrams.map((d) => {
     if (!useFlow || d.renderer === 'mermaid') return null;
-    const g = parseFlowchart(d.code);
+    const g = parseFlowchart(d.code) || parseStateDiagram(d.code);
     if (!g || d.renderer === 'flow') return g;
     const vis = g.edges.filter((e) => e.type !== 'invisible');
     const undirected = vis.filter((e) => !e.arrow || e.both).length;

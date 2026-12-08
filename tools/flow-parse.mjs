@@ -157,3 +157,70 @@ export function parseFlowchart(code) {
     classDefs: g.classDefs,
   };
 }
+
+// ---------------------------------------------------------------- stateDiagram-v2
+// 状態 → 角丸ノード、[*] → 開始/終了の黒丸、遷移ラベル → 折り返した札、state X { } → 枠
+function wrapLabel(s, max = 20) {
+  const words = String(s).replace(/\s*->\s*/g, ' → ').split(/\s+/).filter(Boolean);
+  const out = [];
+  let cur = '';
+  const len = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 0xff ? 2 : 1), 0) / 2;
+  for (const w of words) {
+    const joinable = !cur || /^[&＆]$/.test(cur.slice(-1)) === false;
+    if (cur && (len(cur + ' ' + w) > max || /^(又は|&|→|\/)$/.test(w) && len(cur) > max * 0.5) && joinable) { out.push(cur); cur = w; }
+    else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+export function parseStateDiagram(code) {
+  const lines = code.replace(/\r/g, '').split('\n');
+  let i = 0;
+  while (i < lines.length && (!lines[i].trim() || /^\s*%%/.test(lines[i]))) i++;
+  if (!/^stateDiagram(-v2)?\s*$/.test((lines[i] || '').trim())) return null;
+  const nodes = new Map(); const order = []; const edges = []; const groups = []; const stack = [];
+  let dir = 'TD';
+  const node = (id, extra = {}) => {
+    if (!nodes.has(id)) {
+      nodes.set(id, { id, lines: [id], shape: 'round', classes: [], style: {}, group: stack.at(-1)?.id ?? null, ...extra });
+      order.push(id);
+      if (stack.length) stack.at(-1).children.push(id);
+    }
+    return nodes.get(id);
+  };
+  // 複合状態（state X { }）の名前は、宣言より前に参照されても枠として扱う
+  const composite = new Set(lines.map((l) => (l.trim().match(/^state\s+(?:"[^"]+"\s+as\s+)?(\S+)\s*\{$/) || [])[1]).filter(Boolean));
+  const ref = (name, side) => {
+    if (name !== '[*]') return composite.has(name) ? name : node(name).id;
+    const scope = stack.at(-1)?.id || 'root';
+    const id = `__${side}_${scope}`;
+    node(id, { lines: [], shape: side === 'start' ? 'start' : 'end' });
+    return id;
+  };
+  for (i++; i < lines.length; i++) {
+    const line = lines[i].replace(/%%.*$/, '').trim();
+    if (!line) continue;
+    let m;
+    if ((m = line.match(/^direction\s+(\w+)/))) { if (!stack.length) dir = /LR|RL/.test(m[1]) ? 'LR' : 'TD'; else stack.at(-1).dir = m[1]; continue; }
+    if ((m = line.match(/^state\s+"([^"]+)"\s+as\s+(\S+)\s*(\{)?$/))) {
+      if (m[3]) { const g = { id: m[2], title: m[1], lines: [m[1]], children: [], parent: stack.at(-1)?.id ?? null, dir: null }; if (stack.length) stack.at(-1).children.push(g.id); groups.push(g); stack.push(g); }
+      else node(m[2]).lines = labelLines(m[1]);
+      continue;
+    }
+    if ((m = line.match(/^state\s+(\S+)\s*\{$/))) {
+      const g = { id: m[1], title: m[1], lines: [m[1]], children: [], parent: stack.at(-1)?.id ?? null, dir: null };
+      if (stack.length) stack.at(-1).children.push(g.id);
+      groups.push(g); stack.push(g); continue;
+    }
+    if (line === '}') { stack.pop(); continue; }
+    if (/^(note|end note|classDef|class |state .*<<)/.test(line)) continue;
+    if ((m = line.match(/^(\S+)\s*-->\s*(\S+?)\s*(?::\s*(.*))?$/))) {
+      const a = ref(m[1], 'start'), b = ref(m[2], 'end');
+      edges.push({ from: a, to: b, type: 'normal', arrow: true, both: false, label: m[3] ? wrapLabel(m[3]) : null });
+      continue;
+    }
+    if ((m = line.match(/^(\S+)\s*:\s*(.+)$/))) { const n = node(m[1]); n.lines = [m[1], ...labelLines(m[2])]; continue; }
+    if ((m = line.match(/^(\S+)$/))) { node(m[1]); continue; }
+  }
+  return { dir, kind: 'state', nodes: order.map((id) => nodes.get(id)), edges, groups, classDefs: {} };
+}
