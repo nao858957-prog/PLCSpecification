@@ -1,0 +1,27 @@
+{
+  "name": "plc-specification",
+  "version": "1.0.0",
+  "description": "PLC・タッチパネル・ロボットの抽出データを統合して設備仕様書(HTML/PDF)を生成",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "build:html": "node tools/build.mjs --no-pdf",
+    "sample": "node tools/build.mjs --src samples --out dist-sample"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nao858957-prog/PLCSpecification.git"
+  },
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/nao858957-prog/PLCSpecification/issues"
+  },
+  "homepage": "https://github.com/nao858957-prog/PLCSpecification#readme",
+  "dependencies": {
+    "iconv-lite": "^0.7.3",
+    "marked": "^15.0.12",
+    "mermaid": "^11.17.2"
+  },
+  "private": true,
+  "type": "module"
+}
