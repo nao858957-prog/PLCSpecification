@@ -155,8 +155,22 @@
     {
       "file": "11_現行設備機能仕様書.md",
       "after": "5.6 供給・切出しステーション群",
+      "src": "figures/11-5.6_MG5止め輪.mmd",
+      "title": "MG5 C型止め輪の切出し・取付準備・取付・切出し準備（MG-S020）",
+      "position": "end"
+    },
+    {
+      "file": "11_現行設備機能仕様書.md",
+      "after": "5.6 供給・切出しステーション群",
       "src": "figures/11-5.6_PF5リトライ.mmd",
       "title": "PF5 吸着受渡しリトライ（PF5-S010）",
+      "position": "end"
+    },
+    {
+      "file": "11_現行設備機能仕様書.md",
+      "after": "5.6 供給・切出しステーション群",
+      "src": "figures/11-5.6_PF6PF7受渡し.mmd",
+      "title": "PF6・PF7 スラストワッシャの切出し・受渡し（PF6-S010 / PF7-S010）",
       "position": "end"
     },
     {

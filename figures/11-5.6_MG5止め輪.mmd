@@ -1,0 +1,28 @@
+flowchart TD
+  subgraph P1["切出し<br>D7410 = 0・切出し部在荷無"]
+    a1["AD11 切出し位置 L231"] --> a2["T240 1.0s 待機"]
+    a2 --> a3["AD11 L232"]
+    a3 --> a4{"T241 0.5s 後<br>在荷確認"}
+    aN["M3919 → M762"]
+  end
+  subgraph P2["取付準備<br>RB1要求 X27C・在荷有"]
+    b1["AD11 L233"] --> b2["AD12 L241"]
+    b2 --> b3["押え前進 T150"]
+    b3 --> b4["AD13 L251"]
+    b4 --> b5{"電流値<br>W82 ≧ D9544"}
+    bN["M3954 NG<br>※M763 は発報しない（TD-015）"]
+  end
+  subgraph P3["取付<br>RB1要求 X27D・D7410 = 2"]
+    c1["AD13 L252"] --> c2["押え後退 T151"]
+    c2 --> c3["応答 Y27D"]
+  end
+  subgraph P4["切出し準備<br>D7410 = 4"]
+    d1["AD12 L240"] --> d2["AD13 L253・AD11 L232 復帰<br>※完了条件に M12210 / M12310 の不一致（TD-013）"]
+  end
+  a4 -->|"在荷有"| b1
+  b5 -->|"確認 M3953"| c1
+  c3 --> d1
+  a4 -->|"在荷無"| aN
+  b5 -->|"100s 未達 T1901"| bN
+  classDef ng fill:#fde8e8,stroke:#d64545;
+  class aN,bN ng;
